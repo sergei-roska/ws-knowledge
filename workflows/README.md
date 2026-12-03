@@ -54,6 +54,24 @@ source ~/.bashrc  # For Bash
 source ~/.zshrc   # For Zsh
 ```
 
+## Google API key for AI workflows
+
+The Google-backed workflows (`smart_translate.sh`, `smart_refine.sh`, `smart_promptify.sh`, and `smart_regex.sh`) read the key from the GNOME Login keyring through `secret-tool`. They do not read a key file.
+
+Install the command-line bridge if it is missing:
+
+```bash
+sudo apt install libsecret-tools
+```
+
+Store the key in the Login keyring with the attributes the scripts look up:
+
+```bash
+secret-tool store --label='ws-knowledge Google API key' application ws-knowledge credential google-api-key
+```
+
+When prompted, paste the key from Passwords and Keys. `secret-tool` stores it in the keyring; the key itself is not part of the command or shell history. The new entry should appear in Passwords and Keys under Login. Keep the earlier GUI-created entry until the workflows have successfully used this one; the scripts search by the two attributes shown above.
+
 ---
 
 ## 🛠️ Command Reference

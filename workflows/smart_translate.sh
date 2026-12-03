@@ -1,5 +1,8 @@
 #!/bin/bash
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/google-key.sh"
+
 notify() {
     local title="$1"
     local body="$2"
@@ -18,6 +21,13 @@ fatal() {
 require_cmd() {
     local cmd="$1"
     command -v "$cmd" >/dev/null 2>&1 || fatal "Missing required dependency: $cmd"
+}
+
+log_model_error() {
+    local log_dir="$HOME/.cache/ws-knowledge"
+    mkdir -p "$log_dir" 2>/dev/null || return 0
+    printf '%s [%s] %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$M" "$LAST_ERROR" \
+        >> "$log_dir/smart_translate.log" 2>/dev/null || true
 }
 
 can_reach_google_api() {
@@ -42,11 +52,10 @@ STATE_FILE="/tmp/last_lang"
 case "$PROVIDER" in
     google)
         # Cloud models in fallback order (first is primary)
-        GOOGLE_MODELS=("gemini-3.5-live-translate" "gemini-3.5-flash-lite" "gemma-4-31b-it" "gemma-4-26b-a4b-it")
+        GOOGLE_MODELS=("gemini-4-hydrogen" "gemini-3.8-flash" "gemma-4-31b-it" "gemma-4-26b-a4b-it")
         # Local fallback model if cloud is unavailable / quota exceeded
         LOCAL_FALLBACK_MODEL="translategemma:12b"
         MODEL="${GOOGLE_MODELS[0]}"
-        API_KEY_FILE="$HOME/.config/agent-forge/gemini.key"
         TITLE="Cloud (${MODEL})"
         ;;
     ollama)
@@ -69,18 +78,8 @@ fi
 
 # --- 1. Get API Key (if needed) ---
 if [ "$PROVIDER" == "google" ]; then
-    if [ ! -f "$API_KEY_FILE" ]; then
-        fatal "API key file not found at $API_KEY_FILE"
-    fi
-    mapfile -t API_KEY_LINES < <(grep -v '^[[:space:]]*#' "$API_KEY_FILE" | sed '/^[[:space:]]*$/d')
-    if [ "${#API_KEY_LINES[@]}" -eq 0 ]; then
-        fatal "API key file is empty (after removing comments/blank lines): $API_KEY_FILE"
-    fi
-    if [ "${#API_KEY_LINES[@]}" -gt 1 ]; then
-        fatal "API key file contains multiple non-empty entries. Keep exactly one key in $API_KEY_FILE"
-    fi
-    API_KEY=$(printf '%s' "${API_KEY_LINES[0]}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-    [ -n "$API_KEY" ] || fatal "Parsed API key is empty in $API_KEY_FILE"
+    require_cmd secret-tool
+    load_google_api_key || fatal "Google API key not found in the login keyring. Store it with the setup command in workflows/README.md."
 fi
 
 # --- 2. Load State & Override ---
@@ -155,15 +154,20 @@ TRANSLATED_TEXT=""
 if [ "$PROVIDER" == "google" ]; then
     JSON_DATA=$(jq -n --arg t "$PROMPT" '{contents: [{parts: [{text: $t}]}]}')
     for M in "${GOOGLE_MODELS[@]}"; do
+        REQUEST_JSON="$JSON_DATA"
+        if [[ "$M" == "gemini-4-hydrogen" || "$M" == "gemini-3.8-flash" ]]; then
+            REQUEST_JSON=$(jq '. + {generationConfig: {thinkingConfig: {thinkingLevel: "LOW"}}}' <<< "$JSON_DATA")
+        fi
         TITLE="Cloud (${M})"
         HTTP_RESPONSE=$(curl --silent --show-error --max-time 45 --connect-timeout 10 -w $'\n%{http_code}' -X POST "https://generativelanguage.googleapis.com/v1beta/models/${M}:generateContent" \
             -H 'Content-Type: application/json' \
             -H "x-goog-api-key: ${API_KEY}" \
-            -d "$JSON_DATA")
+            -d "$REQUEST_JSON")
         CURL_EXIT=$?
         if [ "$CURL_EXIT" -ne 0 ]; then
             LAST_ERROR="Model $M request failed (curl exit $CURL_EXIT)"
             echo "$LAST_ERROR, trying next..." >&2
+            log_model_error
             continue
         fi
         HTTP_CODE="${HTTP_RESPONSE##*$'\n'}"
@@ -175,11 +179,13 @@ if [ "$PROVIDER" == "google" ]; then
                 [ -n "$API_ERR" ] && LAST_ERROR="${LAST_ERROR}: ${API_ERR}"
             fi
             echo "$LAST_ERROR, trying next..." >&2
+            log_model_error
             continue
         fi
         if ! echo "$RESPONSE" | jq -e . >/dev/null 2>&1; then
             LAST_ERROR="Model $M returned invalid JSON"
             echo "$LAST_ERROR, trying next..." >&2
+            log_model_error
             continue
         fi
 
@@ -193,6 +199,7 @@ if [ "$PROVIDER" == "google" ]; then
         fi
         LAST_ERROR="Model $M returned empty translation"
         echo "$LAST_ERROR, trying next..." >&2
+        log_model_error
     done
 
     # AUTOMATIC FALLBACK TO OLLAMA IF CLOUD FAILED

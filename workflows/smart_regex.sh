@@ -1,5 +1,8 @@
 #!/bin/bash
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/google-key.sh"
+
 notify() {
     local title="$1"
     local body="$2"
@@ -72,12 +75,16 @@ call_with_current_provider() {
     if [ "$PROVIDER" == "google" ]; then
         json_data=$(jq -n --arg t "$instruction" '{contents: [{parts: [{text: $t}]}]}')
         for m in "${GOOGLE_MODELS[@]}"; do
+            request_json="$json_data"
+            if [[ "$m" == "gemini-4-hydrogen" || "$m" == "gemini-3.8-flash" ]]; then
+                request_json=$(jq '. + {generationConfig: {thinkingConfig: {thinkingLevel: "LOW"}}}' <<< "$json_data")
+            fi
             TITLE="Cloud (${m})"
             http_response=$(curl --silent --show-error --max-time 45 --connect-timeout 10 -w $'\n%{http_code}' \
                 -X POST "https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent" \
                 -H 'Content-Type: application/json' \
                 -H "x-goog-api-key: ${API_KEY}" \
-                -d "$json_data")
+                -d "$request_json")
             curl_exit=$?
             if [ "$curl_exit" -ne 0 ]; then
                 LAST_ERROR="Model $m request failed (curl exit $curl_exit)"
@@ -181,10 +188,9 @@ require_cmd jq
 
 case "$PROVIDER" in
     google)
-        GOOGLE_MODELS=("gemini-3.5-flash-lite" "gemma-4-31b-it" "gemma-4-26b-a4b-it")
+        GOOGLE_MODELS=("gemini-4-hydrogen" "gemini-3.8-flash" "gemma-4-31b-it" "gemma-4-26b-a4b-it")
         LOCAL_FALLBACK_MODEL="gemma4:e4b"
         MODEL="${GOOGLE_MODELS[0]}"
-        API_KEY_FILE="$HOME/.config/agent-forge/gemini.key"
         TITLE="Cloud (${MODEL})"
         ;;
     ollama)
@@ -205,18 +211,8 @@ if [ "$PROVIDER" == "google" ] && ! can_reach_google_api; then
 fi
 
 if [ "$PROVIDER" == "google" ]; then
-    if [ ! -f "$API_KEY_FILE" ]; then
-        fatal "API key file not found at $API_KEY_FILE"
-    fi
-    mapfile -t API_KEY_LINES < <(grep -v '^[[:space:]]*#' "$API_KEY_FILE" | sed '/^[[:space:]]*$/d')
-    if [ "${#API_KEY_LINES[@]}" -eq 0 ]; then
-        fatal "API key file is empty (after removing comments/blank lines): $API_KEY_FILE"
-    fi
-    if [ "${#API_KEY_LINES[@]}" -gt 1 ]; then
-        fatal "API key file contains multiple non-empty entries. Keep exactly one key in $API_KEY_FILE"
-    fi
-    API_KEY=$(printf '%s' "${API_KEY_LINES[0]}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-    [ -n "$API_KEY" ] || fatal "Parsed API key is empty in $API_KEY_FILE"
+    require_cmd secret-tool
+    load_google_api_key || fatal "Google API key not found in the login keyring. Store it with the setup command in workflows/README.md."
 fi
 
 if [ -n "$WAYLAND_DISPLAY" ] || [ "$XDG_SESSION_TYPE" == "wayland" ]; then
