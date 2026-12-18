@@ -45,7 +45,7 @@ for arg in "$@"; do
   esac
 done
 
-require_lando_running
+require_platform_running
 
 # Auto-detect build tool if not forced
 detect_tool() {
@@ -69,17 +69,17 @@ wf_header "Theme build ($TOOL)"
 if [[ "$WATCH" == "true" ]]; then
   if [[ "$TOOL" == "gulp" ]]; then
     wf_info "Starting gulp watch (Ctrl+C to stop)..."
-    lando gulp watch
+    wf_exec "gulp watch"
   else
     wf_info "Starting npm watch (Ctrl+C to stop)..."
-    lando npm run dev
+    wf_exec "npm run dev"
   fi
 else
   if [[ "$TOOL" == "gulp" ]]; then
-    wf_run "lando gulp build"
+    wf_exec "gulp build"
   else
-    wf_run "lando npm run build"
+    wf_exec "npm run build"
   fi
-  wf_run "lando drush cr"
+  wf_drush "cr"
   wf_ok "Theme built and cache cleared"
 fi

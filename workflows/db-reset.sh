@@ -38,17 +38,17 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-require_lando_running
+require_platform_running
 
 DUMP="${1:-$DEFAULT_DUMP}"
 
 [[ ! -f "$DUMP" ]] && wf_die "Dump file not found: $DUMP"
 
-wf_header "Database reset from $DUMP"
+wf_header "Database reset from $DUMP (${WF_PLATFORM})"
 
-wf_run "lando db-import $DUMP"
-wf_run "lando drush updb -y"
-wf_run "lando drush cim -y"
-wf_run "lando drush cr"
+wf_db_import "$DUMP"
+wf_drush "updb -y"
+wf_drush "cim -y"
+wf_drush "cr"
 
 wf_ok "Database reset complete"
