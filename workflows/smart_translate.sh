@@ -40,6 +40,36 @@ can_reach_ollama_api() {
         "http://localhost:11434/api/tags" >/dev/null 2>&1
 }
 
+show_help() {
+    cat <<'EOF'
+smart_translate.sh — Translate clipboard text (Russian <-> English/Romanian).
+
+Reads text from the system clipboard (wl-paste or xclip), translates it via
+Google Gemini/Gemma (or local Ollama fallback), and writes the result back
+to the clipboard.
+
+Usage:
+  smart_translate.sh [lang]
+
+Arguments:
+  [lang]        Target language when translating from Russian: en | ro
+                (remembers last choice in /tmp/last_lang; default: en)
+
+Options:
+  -h, --help    Show this help message and exit
+
+Environment:
+  PROVIDER            google (default) or ollama
+  MODEL               Ollama model override (default: translategemma:12b)
+  GOOGLE_API_KEY_FREE Free-tier Google API key (required for PROVIDER=google)
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    show_help
+    exit 0
+fi
+
 # === SETTINGS ===
 # PROVIDER: "google" or "ollama"
 PROVIDER="${PROVIDER:-google}"
@@ -78,8 +108,7 @@ fi
 
 # --- 1. Get API Key (if needed) ---
 if [ "$PROVIDER" == "google" ]; then
-    require_cmd secret-tool
-    load_google_api_key || fatal "Google API key not found in the login keyring. Store it with the setup command in workflows/README.md."
+    load_google_api_key || fatal "GOOGLE_API_KEY_FREE is not set. Export it in ~/.bashrc (see workflows/README.md)."
 fi
 
 # --- 2. Load State & Override ---

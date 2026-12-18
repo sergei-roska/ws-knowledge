@@ -15,17 +15,37 @@ source "$SCRIPT_DIR/wf-common.sh"
 FORCE_TOOL=""
 WATCH=false
 
+show_help() {
+  cat <<'EOF'
+theme-build — Build frontend theme assets and clear Drupal cache.
+
+Auto-detects gulp or npm in the theme directory unless forced.
+
+Usage:
+  theme-build [options]
+
+Options:
+  --gulp        Force gulp build
+  --npm         Force npm run build
+  --watch       Start gulp/npm watch mode (skips cache clear)
+  -h, --help    Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1  Preview commands without executing them
+EOF
+}
+
 for arg in "$@"; do
   case "$arg" in
     --gulp)  FORCE_TOOL="gulp" ;;
     --npm)   FORCE_TOOL="npm" ;;
     --watch) WATCH=true ;;
-    -h|--help) echo "Usage: theme-build [--gulp|--npm|--watch]"; exit 0 ;;
+    -h|--help) show_help; exit 0 ;;
     *) wf_die "Unknown option: $arg" ;;
   esac
 done
 
-require_lando_running
+require_platform_running
 
 # Auto-detect build tool if not forced
 detect_tool() {
@@ -49,17 +69,17 @@ wf_header "Theme build ($TOOL)"
 if [[ "$WATCH" == "true" ]]; then
   if [[ "$TOOL" == "gulp" ]]; then
     wf_info "Starting gulp watch (Ctrl+C to stop)..."
-    lando gulp watch
+    wf_exec "gulp watch"
   else
     wf_info "Starting npm watch (Ctrl+C to stop)..."
-    lando npm run dev
+    wf_exec "npm run dev"
   fi
 else
   if [[ "$TOOL" == "gulp" ]]; then
-    wf_run "lando gulp build"
+    wf_exec "gulp build"
   else
-    wf_run "lando npm run build"
+    wf_exec "npm run build"
   fi
-  wf_run "lando drush cr"
+  wf_drush "cr"
   wf_ok "Theme built and cache cleared"
 fi

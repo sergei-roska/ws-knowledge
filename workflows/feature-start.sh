@@ -18,8 +18,33 @@ TICKET="${1:-}"
 BASE_BRANCH="${2:-}"
 CATEGORY="${3:-feature}"
 
+show_help() {
+  cat <<'EOF'
+feature-start — Create a new branch from an explicit base branch.
+
+Usage:
+  feature-start <TICKET-ID> <BASE-BRANCH> [category]
+
+Arguments:
+  <TICKET-ID>    Ticket or task identifier (e.g. ID-123, WEB-500)
+  <BASE-BRANCH>  Base branch to branch from (e.g. main, develop, maintanance_update)
+  [category]     Branch prefix: feature (default), bugfix, hotfix, test
+
+Options:
+  -h, --help     Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1   Preview git commands without executing them
+
+Examples:
+  feature-start ID-123 main                # creates feature/ID-123 from main
+  feature-start ID-123 maintanance_update  # creates feature/ID-123 from maintanance_update
+  feature-start ID-123 develop bugfix      # creates bugfix/ID-123 from develop
+EOF
+}
+
 if [[ "$TICKET" == "-h" || "$TICKET" == "--help" ]]; then
-  echo "Usage: feature-start <TICKET-ID> <BASE-BRANCH> [feature|bugfix|hotfix|test]"
+  show_help
   exit 0
 fi
 

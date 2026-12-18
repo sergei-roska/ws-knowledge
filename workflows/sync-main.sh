@@ -13,8 +13,29 @@ source "$SCRIPT_DIR/wf-common.sh"
 
 SOURCE_BRANCH="${1:-}"
 
+show_help() {
+  cat <<'EOF'
+sync-main — Merge the latest changes from an explicit source branch into the current branch.
+
+Automatically stashes uncommitted changes before switching branches and
+restores them after the merge completes.
+
+Usage:
+  sync-main <SOURCE-BRANCH>
+
+Arguments:
+  <SOURCE-BRANCH>  Source branch to merge from (e.g. main, develop, maintanance_update)
+
+Options:
+  -h, --help       Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1     Preview git commands without executing them
+EOF
+}
+
 if [[ "$SOURCE_BRANCH" == "-h" || "$SOURCE_BRANCH" == "--help" ]]; then
-  echo "Usage: sync-main <SOURCE-BRANCH>"
+  show_help
   exit 0
 fi
 

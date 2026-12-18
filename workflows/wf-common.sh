@@ -40,17 +40,90 @@ require_clean_tree() {
   return 0
 }
 
-require_lando() {
-  command -v lando &>/dev/null \
-    || wf_die "lando is not installed."
+# --- Platform detection (ddev | lando | local) ---
+detect_platform() {
+  if [[ -n "${WF_PLATFORM:-}" ]]; then
+    echo "$WF_PLATFORM"
+    return
+  fi
+
+  if [[ -f ".ddev/config.yaml" || -d ".ddev" ]]; then
+    echo "ddev"
+  elif [[ -f ".lando.yml" || -f ".lando.local.yml" ]]; then
+    echo "lando"
+  elif command -v ddev &>/dev/null && ddev describe &>/dev/null; then
+    echo "ddev"
+  elif command -v lando &>/dev/null && lando list 2>/dev/null | grep -q -E "Running|running: true"; then
+    echo "lando"
+  else
+    echo "local"
+  fi
 }
 
-require_lando_running() {
-  require_lando
-  # Check if container is running (supports different lando outputs)
-  if ! lando list 2>/dev/null | grep -q -E "Running|running: true"; then
-    wf_die "Lando is not running. Start it first: lando start"
-  fi
+require_platform_running() {
+  WF_PLATFORM="${WF_PLATFORM:-$(detect_platform)}"
+  export WF_PLATFORM
+
+  case "$WF_PLATFORM" in
+    ddev)
+      command -v ddev &>/dev/null || wf_die "ddev is not installed."
+      ddev describe &>/dev/null || wf_die "DDEV is not running. Start it first: ddev start"
+      ;;
+    lando)
+      command -v lando &>/dev/null || wf_die "lando is not installed."
+      if ! lando list 2>/dev/null | grep -q -E "Running|running: true"; then
+        wf_die "Lando is not running. Start it first: lando start"
+      fi
+      ;;
+    local)
+      ;;
+    *)
+      wf_die "Unsupported WF_PLATFORM: '$WF_PLATFORM' (expected: ddev, lando, or local)"
+      ;;
+  esac
+}
+
+wf_exec() {
+  local platform="${WF_PLATFORM:-$(detect_platform)}"
+  case "$platform" in
+    ddev)  wf_run "ddev exec $*" ;;
+    lando) wf_run "lando $*" ;;
+    local) wf_run "$*" ;;
+  esac
+}
+
+wf_drush() {
+  local platform="${WF_PLATFORM:-$(detect_platform)}"
+  case "$platform" in
+    ddev)  wf_run "ddev drush $*" ;;
+    lando) wf_run "lando drush $*" ;;
+    local) wf_run "drush $*" ;;
+  esac
+}
+
+wf_composer() {
+  local platform="${WF_PLATFORM:-$(detect_platform)}"
+  case "$platform" in
+    ddev)  wf_run "ddev composer $*" ;;
+    lando) wf_run "lando composer $*" ;;
+    local) wf_run "composer $*" ;;
+  esac
+}
+
+wf_db_import() {
+  local dump="$1"
+  local platform="${WF_PLATFORM:-$(detect_platform)}"
+  case "$platform" in
+    ddev)  wf_run "ddev import-db --file='$dump'" ;;
+    lando) wf_run "lando db-import '$dump'" ;;
+    local)
+      if [[ "$dump" == *.gz ]]; then
+        wf_run "zcat '$dump' | drush sql-cli"
+      else
+        wf_run "drush sql-cli < '$dump'"
+      fi
+      ;;
+  esac
 }
 
 current_branch() {

@@ -170,6 +170,32 @@ write_clipboard() {
     fi
 }
 
+show_help() {
+    cat <<'EOF'
+smart_regex.sh — Generate a PCRE-compatible regex from a clipboard sample.
+
+Uses deterministic patterns for email, URL, and phone numbers; otherwise
+calls Google Gemini/Gemma (or local Ollama fallback) and writes the regex
+back to the clipboard.
+
+Usage:
+  smart_regex.sh
+
+Options:
+  -h, --help    Show this help message and exit
+
+Environment:
+  PROVIDER            google (default) or ollama
+  MODEL               Ollama model override (default: gemma4:e4b)
+  GOOGLE_API_KEY_FREE Free-tier Google API key (required for PROVIDER=google)
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    show_help
+    exit 0
+fi
+
 # === SETTINGS ===
 # PROVIDER: "google" or "ollama"
 PROVIDER="${PROVIDER:-google}"
@@ -211,8 +237,7 @@ if [ "$PROVIDER" == "google" ] && ! can_reach_google_api; then
 fi
 
 if [ "$PROVIDER" == "google" ]; then
-    require_cmd secret-tool
-    load_google_api_key || fatal "Google API key not found in the login keyring. Store it with the setup command in workflows/README.md."
+    load_google_api_key || fatal "GOOGLE_API_KEY_FREE is not set. Export it in ~/.bashrc (see workflows/README.md)."
 fi
 
 if [ -n "$WAYLAND_DISPLAY" ] || [ "$XDG_SESSION_TYPE" == "wayland" ]; then

@@ -14,8 +14,33 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/wf-common.sh"
 
+show_help() {
+  cat <<'EOF'
+core-update — Full Drupal core update workflow.
+
+Steps: branch check/create -> cleanup -> composer require -> updb -> cr -> git add -> commit.
+
+Usage:
+  core-update <VERSION> <TICKET-ID>
+
+Arguments:
+  <VERSION>     Target Drupal core version (e.g. 10.6.3, 11.1.0)
+  <TICKET-ID>   Ticket identifier for branch/commit (e.g. ID-123)
+
+Options:
+  -h, --help    Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1  Preview commands without executing them
+
+Examples:
+  core-update 10.6.3 ID-123
+  core-update 10.7.0 WEB-500
+EOF
+}
+
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  echo "Usage: core-update <VERSION> <TICKET-ID>"
+  show_help
   exit 0
 fi
 
@@ -26,7 +51,7 @@ TICKET="${2:-}"
 [[ -z "$TICKET" ]]  && wf_die "Usage: core-update <VERSION> <TICKET-ID>"
 
 require_git_repo
-require_lando_running
+require_platform_running
 
 wf_header "Drupal core update to $VERSION"
 
@@ -56,13 +81,13 @@ fi
 wf_run "rm -rf $WEBROOT/modules/contrib/ $WEBROOT/core/ vendor/ composer.lock"
 
 # Step 3: Composer update
-wf_run "lando composer require drupal/core-recommended:$VERSION drupal/core-composer-scaffold:$VERSION drupal/core-project-message:$VERSION --update-with-all-dependencies"
+wf_composer "require drupal/core-recommended:$VERSION drupal/core-composer-scaffold:$VERSION drupal/core-project-message:$VERSION --update-with-all-dependencies"
 
 # Step 4: Database updates
-wf_run "lando drush updb -y"
+wf_drush "updb -y"
 
 # Step 5: Cache rebuild
-wf_run "lando drush cr"
+wf_drush "cr"
 
 # Step 6: Stage files
 wf_run "git add composer.json composer.lock"
