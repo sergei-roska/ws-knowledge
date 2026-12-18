@@ -78,8 +78,7 @@ fi
 
 # --- 1. Get API Key (if needed) ---
 if [ "$PROVIDER" == "google" ]; then
-    require_cmd secret-tool
-    load_google_api_key || fatal "Google API key not found in the login keyring. Store it with the setup command in workflows/README.md."
+    load_google_api_key || fatal "GOOGLE_API_KEY_FREE is not set. Export it in ~/.bashrc (see workflows/README.md)."
 fi
 
 # --- 2. Load State & Override ---
