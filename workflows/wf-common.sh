@@ -53,19 +53,6 @@ require_lando_running() {
   fi
 }
 
-# Detect mainline branch name (main or master)
-detect_mainline() {
-  if git rev-parse --verify origin/main &>/dev/null; then
-    echo "main"
-  elif git rev-parse --verify main &>/dev/null; then
-    echo "main"
-  elif git rev-parse --verify origin/master &>/dev/null; then
-    echo "master"
-  else
-    echo "master"
-  fi
-}
-
 current_branch() {
   git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "HEAD"
 }

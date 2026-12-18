@@ -22,9 +22,9 @@ for arg in "$@"; do
 done
 
 BRANCH=$(current_branch)
-MAINLINE=$(detect_mainline)
 
-[[ "$BRANCH" == "$MAINLINE" ]] && wf_die "Refusing to push directly to $MAINLINE."
+[[ "$BRANCH" == "main" || "$BRANCH" == "master" || "$BRANCH" == "develop" ]] \
+  && wf_die "Refusing to push directly to protected branch '$BRANCH'."
 
 wf_header "Pushing $BRANCH"
 

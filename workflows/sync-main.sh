@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-# Merge the latest mainline (main/master) into the current feature branch.
+# Merge the latest changes from an explicit source branch into the current feature branch.
 #
 # Usage:
-#   sync-main
+#   sync-main <SOURCE-BRANCH>
 #
 # Automatically stashes uncommitted changes if present.
 
@@ -11,26 +11,23 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/wf-common.sh"
 
-case "${1:-}" in
-  -h|--help)
-    echo "Usage: sync-main"
-    exit 0
-    ;;
-  "")
-    ;;
-  *)
-    wf_die "Unknown option: $1"
-    ;;
-esac
+SOURCE_BRANCH="${1:-}"
+
+if [[ "$SOURCE_BRANCH" == "-h" || "$SOURCE_BRANCH" == "--help" ]]; then
+  echo "Usage: sync-main <SOURCE-BRANCH>"
+  exit 0
+fi
+
+[[ -z "$SOURCE_BRANCH" ]] && wf_die "Usage: sync-main <SOURCE-BRANCH>"
+[[ $# -gt 1 ]] && wf_die "Unknown option: $2"
 
 require_git_repo
 
-MAINLINE=$(detect_mainline)
 FEATURE=$(current_branch)
 
-[[ "$FEATURE" == "$MAINLINE" ]] && wf_die "Already on $MAINLINE — switch to a feature branch first."
+[[ "$FEATURE" == "$SOURCE_BRANCH" ]] && wf_die "Already on $SOURCE_BRANCH — switch to a feature branch first."
 
-wf_header "Syncing $MAINLINE → $FEATURE"
+wf_header "Syncing $SOURCE_BRANCH → $FEATURE"
 
 # Stash if dirty
 STASHED=false
@@ -40,12 +37,12 @@ if ! require_clean_tree 2>/dev/null; then
   STASHED=true
 fi
 
-wf_run "git checkout $MAINLINE"
+wf_run "git checkout $SOURCE_BRANCH"
 wf_run "git pull"
 wf_run "git checkout $FEATURE"
 
-wf_step "git merge $MAINLINE"
-if ! git merge "$MAINLINE"; then
+wf_step "git merge $SOURCE_BRANCH"
+if ! git merge "$SOURCE_BRANCH"; then
   wf_err "Merge conflicts detected. Resolve them, then run:"
   wf_info "  git merge --continue"
   [[ "$STASHED" == "true" ]] && wf_info "  git stash pop   # restore stashed changes"
@@ -57,4 +54,4 @@ if [[ "$STASHED" == "true" ]]; then
   wf_run "git stash pop" || wf_warn "Stash pop had conflicts — resolve manually."
 fi
 
-wf_ok "$MAINLINE merged into $FEATURE"
+wf_ok "$SOURCE_BRANCH merged into $FEATURE"
