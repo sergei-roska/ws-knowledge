@@ -28,13 +28,13 @@ for arg in "$@"; do
   esac
 done
 
-require_lando_running
+require_platform_running
 
-wf_header "Drupal deploy cycle"
+wf_header "Drupal deploy cycle (${WF_PLATFORM})"
 
-[[ "$DO_COMPOSER" == "true" ]] && wf_run "lando composer install"
-[[ "$DO_UPDB" == "true" ]] && wf_run "lando drush updb -y"
-[[ "$DO_CIM" == "true" ]]  && wf_run "lando drush cim -y"
-[[ "$DO_CR" == "true" ]]   && wf_run "lando drush cr"
+[[ "$DO_COMPOSER" == "true" ]] && wf_composer "install"
+[[ "$DO_UPDB" == "true" ]] && wf_drush "updb -y"
+[[ "$DO_CIM" == "true" ]]  && wf_drush "cim -y"
+[[ "$DO_CR" == "true" ]]   && wf_drush "cr"
 
 wf_ok "Deploy cycle complete"

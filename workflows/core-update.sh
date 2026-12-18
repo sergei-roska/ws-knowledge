@@ -26,7 +26,7 @@ TICKET="${2:-}"
 [[ -z "$TICKET" ]]  && wf_die "Usage: core-update <VERSION> <TICKET-ID>"
 
 require_git_repo
-require_lando_running
+require_platform_running
 
 wf_header "Drupal core update to $VERSION"
 
@@ -56,13 +56,13 @@ fi
 wf_run "rm -rf $WEBROOT/modules/contrib/ $WEBROOT/core/ vendor/ composer.lock"
 
 # Step 3: Composer update
-wf_run "lando composer require drupal/core-recommended:$VERSION drupal/core-composer-scaffold:$VERSION drupal/core-project-message:$VERSION --update-with-all-dependencies"
+wf_composer "require drupal/core-recommended:$VERSION drupal/core-composer-scaffold:$VERSION drupal/core-project-message:$VERSION --update-with-all-dependencies"
 
 # Step 4: Database updates
-wf_run "lando drush updb -y"
+wf_drush "updb -y"
 
 # Step 5: Cache rebuild
-wf_run "lando drush cr"
+wf_drush "cr"
 
 # Step 6: Stage files
 wf_run "git add composer.json composer.lock"

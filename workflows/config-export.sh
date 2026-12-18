@@ -20,11 +20,11 @@ for arg in "$@"; do
   esac
 done
 
-require_lando_running
+require_platform_running
 
-wf_header "Config export"
+wf_header "Config export (${WF_PLATFORM})"
 
-wf_run "lando drush cex -y"
+wf_drush "cex -y"
 
 # Detect config directory from drush or fall back to config/default
 CONFIG_DIR="config/default"
