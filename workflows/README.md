@@ -74,11 +74,14 @@ export GOOGLE_API_KEY_FREE="your-free-tier-api-key"
 
 Every script in `workflows/` is listed below in the format **`command`**: what it does and what arguments it accepts.
 
-### Git & Drupal Workflows
+### Git Workflows
 
 - **`wf-start <TICKET-ID> [category]`** (`feature-start.sh`): Creates a new branch from a fresh mainline (`main`/`master`). Arguments: `<TICKET-ID>` (required, e.g. `ID-123`), `[category]` (optional: `feature` [default], `bugfix`, `hotfix`, `test`), `-h|--help`.
 - **`wf-sync`** (`sync-main.sh`): Merges the latest mainline (`main`/`master`) into the current feature branch, automatically stashing and restoring uncommitted changes if present. Arguments: `-h|--help`.
 - **`wf-push [--force]`** (`feature-push.sh`): Pushes the current branch to `origin`, setting upstream tracking automatically if needed (refuses to push directly to `main`/`master`). Arguments: `--force` / `-f` (force push with lease), `-h|--help`.
+
+### Drupal Workflows
+
 - **`wf-deploy [flags]`** (`drupal-deploy.sh`): Runs the Drupal post-deploy cycle (`composer install` → `drush updb` → `drush cim` → `drush cr`). Arguments: `--cr` (cache rebuild only), `--no-composer` (skip `composer install`), `--no-updb` (skip database updates), `--no-cim` (skip config import), `-h|--help`.
 - **`wf-cex [--diff]`** (`config-export.sh`): Exports Drupal configuration (`lando drush cex -y`) and stages `config/` for commit (`git add`). Arguments: `--diff` (also show `git diff` of staged config), `-h|--help`.
 - **`wf-build [flags]`** (`theme-build.sh`): Builds frontend theme assets (auto-detecting `gulp` or `npm`) and clears Drupal cache. Arguments: `--gulp` (force gulp), `--npm` (force `npm run build`), `--watch` (start watch mode without cache clear), `-h|--help`.
@@ -87,7 +90,7 @@ Every script in `workflows/` is listed below in the format **`command`**: what i
 - **`wf-phpcs [flags] [path]`** (`phpcs-check.sh`): Runs PHP CodeSniffer (`Drupal`, `DrupalPractice`) on custom modules and/or themes. Arguments: `--modules` (scan custom modules only), `--themes` (scan custom themes only), `--fix` (auto-fix with `phpcbf` first, then report), `[path]` (optional specific file or directory), `-h|--help`.
 - **`wf-audit [path/to/modules]`** (`security-audit.sh`): Runs a comprehensive security and code quality audit (PHPCS, PHPStan, Semgrep with `semgrep-ssrf-rules.yml`, Composer audit) and writes a timestamped report in the current directory. Arguments: `[path/to/modules]` (optional, auto-detects `docroot/modules/custom` or `web/modules/custom`), `-h|--help`.
 
-### AI Clipboard Utilities
+### Clipboard (AI Utilities)
 
 All four scripts read input from the system clipboard (`wl-paste` on Wayland or `xclip` on X11), call Google Gemini/Gemma models using `GOOGLE_API_KEY_FREE` (with automatic fallback to local Ollama if offline or cloud fails), and write the result back to the clipboard.
 
