@@ -20,13 +20,36 @@ SCAN_MODULES=true
 SCAN_THEMES=true
 CUSTOM_PATH=""
 
+show_help() {
+  cat <<'EOF'
+phpcs-check — Run PHP CodeSniffer (Drupal, DrupalPractice) on custom code.
+
+Usage:
+  phpcs-check [options] [path]
+
+Arguments:
+  [path]        Optional file or directory to scan (default: custom modules + themes)
+
+Options:
+  --modules     Scan custom modules only
+  --themes      Scan custom themes only
+  --fix         Auto-fix with phpcbf first, then run phpcs report
+  -h, --help    Show this help message and exit
+
+Examples:
+  phpcs-check
+  phpcs-check --modules --fix
+  phpcs-check web/modules/custom/my_module
+EOF
+}
+
 for arg in "$@"; do
   case "$arg" in
     --modules) SCAN_THEMES=false ;;
     --themes)  SCAN_MODULES=false ;;
     --fix)     FIX=true ;;
     -h|--help)
-      echo "Usage: phpcs-check [--modules|--themes|--fix] [path]"
+      show_help
       exit 0
       ;;
     -*)  wf_die "Unknown option: $arg" ;;

@@ -11,9 +11,27 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/wf-common.sh"
 
+show_help() {
+  cat <<'EOF'
+sync-main — Merge the latest mainline (main/master) into the current branch.
+
+Automatically stashes uncommitted changes before switching branches and
+restores them after the merge completes.
+
+Usage:
+  sync-main
+
+Options:
+  -h, --help    Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1  Preview git commands without executing them
+EOF
+}
+
 case "${1:-}" in
   -h|--help)
-    echo "Usage: sync-main"
+    show_help
     exit 0
     ;;
   "")
