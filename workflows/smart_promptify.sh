@@ -129,6 +129,32 @@ call_with_current_provider() {
     return 1
 }
 
+show_help() {
+    cat <<'EOF'
+smart_promptify.sh — Rewrite a raw clipboard prompt into an execution-ready instruction.
+
+Reads a raw prompt from the system clipboard, optimizes it for AI coding
+agents (keeping the original language), and writes FINAL_PROMPT back to
+the clipboard.
+
+Usage:
+  smart_promptify.sh
+
+Options:
+  -h, --help    Show this help message and exit
+
+Environment:
+  PROVIDER            google (default) or ollama
+  MODEL               Ollama model override (default: gemma4:e4b)
+  GOOGLE_API_KEY_FREE Free-tier Google API key (required for PROVIDER=google)
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    show_help
+    exit 0
+fi
+
 # === SETTINGS ===
 # PROVIDER: "google" or "ollama"
 PROVIDER="${PROVIDER:-google}"

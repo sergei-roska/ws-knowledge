@@ -12,11 +12,30 @@ source "$SCRIPT_DIR/wf-common.sh"
 
 require_git_repo
 
+show_help() {
+  cat <<'EOF'
+feature-push — Push the current feature branch to origin.
+
+Automatically sets upstream tracking (-u origin <branch>) on first push.
+Refuses to push directly to main/master.
+
+Usage:
+  feature-push [--force]
+
+Options:
+  -f, --force   Force push safely using --force-with-lease
+  -h, --help    Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1  Preview git commands without executing them
+EOF
+}
+
 FORCE=false
 for arg in "$@"; do
   case "$arg" in
     --force|-f) FORCE=true ;;
-    -h|--help) echo "Usage: feature-push [--force]"; exit 0 ;;
+    -h|--help) show_help; exit 0 ;;
     *) wf_die "Unknown option: $arg" ;;
   esac
 done

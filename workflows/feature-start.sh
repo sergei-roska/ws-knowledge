@@ -17,8 +17,32 @@ source "$SCRIPT_DIR/wf-common.sh"
 TICKET="${1:-}"
 CATEGORY="${2:-feature}"
 
+show_help() {
+  cat <<'EOF'
+feature-start — Create a new branch from a fresh mainline (main/master).
+
+Usage:
+  feature-start <TICKET-ID> [category]
+
+Arguments:
+  <TICKET-ID>   Ticket or task identifier (e.g. ID-123, WEB-500)
+  [category]    Branch prefix: feature (default), bugfix, hotfix, test
+
+Options:
+  -h, --help    Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1  Preview git commands without executing them
+
+Examples:
+  feature-start ID-123            # creates feature/ID-123
+  feature-start ID-123 bugfix     # creates bugfix/ID-123
+  feature-start ID-123 hotfix     # creates hotfix/ID-123
+EOF
+}
+
 if [[ "$TICKET" == "-h" || "$TICKET" == "--help" ]]; then
-  echo "Usage: feature-start <TICKET-ID> [feature|bugfix|hotfix|test]"
+  show_help
   exit 0
 fi
 

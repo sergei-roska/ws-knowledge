@@ -17,10 +17,28 @@ require_git_repo
 DOCROOT="docroot"
 [[ -d "web/modules" ]] && DOCROOT="web"
 
+show_help() {
+  cat <<'EOF'
+security-audit — Run a comprehensive security and code quality audit.
+
+Runs PHPCS, PHPStan, Semgrep (using semgrep-ssrf-rules.yml), and Composer
+audit, then writes a timestamped report in the current directory.
+
+Usage:
+  security-audit [path/to/modules]
+
+Arguments:
+  [path/to/modules]  Path to custom modules (default: auto-detects docroot/modules/custom or web/modules/custom)
+
+Options:
+  -h, --help         Show this help message and exit
+EOF
+}
+
 for arg in "$@"; do
   case "$arg" in
     -h|--help)
-      echo "Usage: security-audit [path/to/modules]"
+      show_help
       exit 0
       ;;
     -*)

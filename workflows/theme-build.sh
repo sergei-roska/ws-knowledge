@@ -15,12 +15,32 @@ source "$SCRIPT_DIR/wf-common.sh"
 FORCE_TOOL=""
 WATCH=false
 
+show_help() {
+  cat <<'EOF'
+theme-build — Build frontend theme assets and clear Drupal cache.
+
+Auto-detects gulp or npm in the theme directory unless forced.
+
+Usage:
+  theme-build [options]
+
+Options:
+  --gulp        Force gulp build
+  --npm         Force npm run build
+  --watch       Start gulp/npm watch mode (skips cache clear)
+  -h, --help    Show this help message and exit
+
+Environment:
+  WF_DRY_RUN=1  Preview commands without executing them
+EOF
+}
+
 for arg in "$@"; do
   case "$arg" in
     --gulp)  FORCE_TOOL="gulp" ;;
     --npm)   FORCE_TOOL="npm" ;;
     --watch) WATCH=true ;;
-    -h|--help) echo "Usage: theme-build [--gulp|--npm|--watch]"; exit 0 ;;
+    -h|--help) show_help; exit 0 ;;
     *) wf_die "Unknown option: $arg" ;;
   esac
 done
