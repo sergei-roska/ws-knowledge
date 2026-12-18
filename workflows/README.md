@@ -56,21 +56,17 @@ source ~/.zshrc   # For Zsh
 
 ## Google API key for AI workflows
 
-The Google-backed workflows (`smart_translate.sh`, `smart_refine.sh`, `smart_promptify.sh`, and `smart_regex.sh`) read the key from the GNOME Login keyring through `secret-tool`. They do not read a key file.
+The Google-backed workflows (`smart_translate.sh`, `smart_refine.sh`, `smart_promptify.sh`, and `smart_regex.sh`) read the `GOOGLE_API_KEY_FREE` environment variable via `google-key.sh`.
 
-Install the command-line bridge if it is missing:
+Using a dedicated `GOOGLE_API_KEY_FREE` variable keeps these scripts on a free-tier project key and avoids spending paid Tier 1 `GOOGLE_API_KEY` tokens.
 
-```bash
-sudo apt install libsecret-tools
-```
-
-Store the key in the Login keyring with the attributes the scripts look up:
+Add it to your `~/.bashrc`:
 
 ```bash
-secret-tool store --label='ws-knowledge Google API key' application ws-knowledge credential google-api-key
+export GOOGLE_API_KEY_FREE="your-free-tier-api-key"
 ```
 
-When prompted, paste the key from Passwords and Keys. `secret-tool` stores it in the keyring; the key itself is not part of the command or shell history. The new entry should appear in Passwords and Keys under Login. Keep the earlier GUI-created entry until the workflows have successfully used this one; the scripts search by the two attributes shown above.
+> **Note for desktop keyboard shortcuts:** GUI shortcut launchers do not always source `~/.bashrc`. If you trigger these scripts from a desktop shortcut rather than a terminal, also export `GOOGLE_API_KEY_FREE` in `~/.profile` or `~/.config/environment.d/`.
 
 ---
 

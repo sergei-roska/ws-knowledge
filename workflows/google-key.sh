@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 
-# Load the Google API key from the user's GNOME login keyring.
+# Load the free-tier Google API key from GOOGLE_API_KEY_FREE.
 load_google_api_key() {
-    local key
+    local key="${GOOGLE_API_KEY_FREE:-}"
 
-    key=$(secret-tool lookup application ws-knowledge credential google-api-key 2>/dev/null) || return 1
     [ -n "$key" ] || return 1
 
     API_KEY="$key"
