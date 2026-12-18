@@ -72,20 +72,38 @@ export GOOGLE_API_KEY_FREE="your-free-tier-api-key"
 
 ## 🛠️ Command Reference
 
-Once configured, the following global commands (aliases) act as wrappers for their corresponding `.sh` scripts.
+Every script in `workflows/` is listed below in the format **`command`**: what it does and what arguments it accepts.
 
-| Command | Target Script | Description |
-| :--- | :--- | :--- |
-| **`wf-start <ID> [cat]`** | `feature-start.sh` | Creates a new feature branch. Optional category: `feature` (default), `bugfix`, `hotfix`. |
-| **`wf-sync`** | `sync-main.sh` | Merges the latest changes from the `main` branch into your currently active branch. |
-| **`wf-deploy`** | `drupal-deploy.sh` | Executes standard Drupal deployment steps: Update database (`updb`), import configurations (`cim`), and clear caches (`cr`). |
-| **`wf-cex`** | `config-export.sh` | Exports Drupal configurations (`cex`) and automatically stages the `config/` directory (`git add`). |
-| **`wf-build`** | `theme-build.sh` | Triggers the build process for the frontend theme (compiling assets, etc). |
-| **`wf-core`** | `core-update.sh` | Initiates a Drupal core system update workflow. |
-| **`wf-push`** | `feature-push.sh` | Pushes your current active branch to the remote repository. |
-| **`wf-phpcs`** | `phpcs-check.sh` | Runs PHP CodeSniffer (`phpcs`) to validate code against strict Drupal coding standards. |
-| **`wf-audit`** | `security-audit.sh` | Runs a comprehensive security & code quality audit (PHPCS, PHPStan, Semgrep, Composer) and generates a report. |
-| **`wf-dbreset`** | `db-reset.sh` | Resets the database state (typically importing a fresh backup/dump). |
+### Git Workflows
+
+- **`wf-start <TICKET-ID> [category]`** (`feature-start.sh`): Creates a new branch from a fresh mainline (`main`/`master`). Arguments: `<TICKET-ID>` (required, e.g. `ID-123`), `[category]` (optional: `feature` [default], `bugfix`, `hotfix`, `test`), `-h|--help`.
+- **`wf-sync`** (`sync-main.sh`): Merges the latest mainline (`main`/`master`) into the current feature branch, automatically stashing and restoring uncommitted changes if present. Arguments: `-h|--help`.
+- **`wf-push [--force]`** (`feature-push.sh`): Pushes the current branch to `origin`, setting upstream tracking automatically if needed (refuses to push directly to `main`/`master`). Arguments: `--force` / `-f` (force push with lease), `-h|--help`.
+
+### Drupal Workflows
+
+- **`wf-deploy [flags]`** (`drupal-deploy.sh`): Runs the Drupal post-deploy cycle (`composer install` → `drush updb` → `drush cim` → `drush cr`). Arguments: `--cr` (cache rebuild only), `--no-composer` (skip `composer install`), `--no-updb` (skip database updates), `--no-cim` (skip config import), `-h|--help`.
+- **`wf-cex [--diff]`** (`config-export.sh`): Exports Drupal configuration (`lando drush cex -y`) and stages `config/` for commit (`git add`). Arguments: `--diff` (also show `git diff` of staged config), `-h|--help`.
+- **`wf-build [flags]`** (`theme-build.sh`): Builds frontend theme assets (auto-detecting `gulp` or `npm`) and clears Drupal cache. Arguments: `--gulp` (force gulp), `--npm` (force `npm run build`), `--watch` (start watch mode without cache clear), `-h|--help`.
+- **`wf-core <VERSION> <TICKET-ID>`** (`core-update.sh`): Runs the full Drupal core update workflow (branch check/create → cleanup → `composer require` → `updb` → `cr` → `git add` → `commit`). Arguments: `<VERSION>` (required, e.g. `10.6.3`), `<TICKET-ID>` (required, e.g. `ID-123`), `-h|--help`.
+- **`wf-dbreset [path/to/dump.sql.gz]`** (`db-reset.sh`): Imports a database dump and runs the full Drupal rebuild cycle. Arguments: `[path/to/dump.sql.gz]` (optional, defaults to `database.sql.gz` in project root), `-h|--help`.
+- **`wf-phpcs [flags] [path]`** (`phpcs-check.sh`): Runs PHP CodeSniffer (`Drupal`, `DrupalPractice`) on custom modules and/or themes. Arguments: `--modules` (scan custom modules only), `--themes` (scan custom themes only), `--fix` (auto-fix with `phpcbf` first, then report), `[path]` (optional specific file or directory), `-h|--help`.
+- **`wf-audit [path/to/modules]`** (`security-audit.sh`): Runs a comprehensive security and code quality audit (PHPCS, PHPStan, Semgrep with `semgrep-ssrf-rules.yml`, Composer audit) and writes a timestamped report in the current directory. Arguments: `[path/to/modules]` (optional, auto-detects `docroot/modules/custom` or `web/modules/custom`), `-h|--help`.
+
+### Clipboard (AI Utilities)
+
+All four scripts read input from the system clipboard (`wl-paste` on Wayland or `xclip` on X11), call Google Gemini/Gemma models using `GOOGLE_API_KEY_FREE` (with automatic fallback to local Ollama if offline or cloud fails), and write the result back to the clipboard.
+
+- **`$WF_DIR/smart_translate.sh [lang]`**: Translates clipboard text (Russian ↔ English/Romanian). Arguments: `[lang]` (optional target language when translating from Russian: `en` or `ro`; remembered in `/tmp/last_lang`). Env: `PROVIDER` (`google` [default] or `ollama`), `MODEL` (override for `ollama`).
+- **`$WF_DIR/smart_refine.sh`**: Polishes and improves grammar, flow, and tone of clipboard text while preserving its original language and ASCII punctuation. Arguments: none. Env: `PROVIDER` (`google` [default] or `ollama`), `MODEL` (override for `ollama`).
+- **`$WF_DIR/smart_promptify.sh`**: Rewrites a raw clipboard prompt into a clear, execution-ready instruction for AI coding agents (`FINAL_PROMPT:`). Arguments: none. Env: `PROVIDER` (`google` [default] or `ollama`), `MODEL` (override for `ollama`).
+- **`$WF_DIR/smart_regex.sh`**: Generates a PCRE-compatible regex from a sample string in the clipboard (uses deterministic patterns for email/URL/phone before calling AI). Arguments: none. Env: `PROVIDER` (`google` [default] or `ollama`), `MODEL` (override for `ollama`).
+
+### Shared Libraries & Prompts
+
+- **`source "$WF_DIR/wf-common.sh"`**: Shared Bash helper library (colored logging, `wf_die`, git/Lando guards, `WF_DRY_RUN=1` support). Not executed directly.
+- **`source "$WF_DIR/google-key.sh"`**: Shared helper that loads `GOOGLE_API_KEY_FREE` into `API_KEY` via `load_google_api_key`. Not executed directly.
+- **`refactor.md` / `review.md`**: Markdown prompt templates for code refactoring and code review.
 
 ---
 
@@ -97,4 +115,4 @@ To keep the scripts DRY (Don't Repeat Yourself), common utilities are extracted 
 
 - **Execution Guards:** Validations to ensure scripts are executed in valid states (e.g., checking if the directory is a git repository).
 - **Color Outputs:** Standardized colored UI logging for success, warnings, and error messages.
-- **Dry-Run Mode:** Safe run executions to preview actions before making destructive changes.
+- **Dry-Run Mode:** Safe run executions (`WF_DRY_RUN=1`) to preview actions before making destructive changes.
