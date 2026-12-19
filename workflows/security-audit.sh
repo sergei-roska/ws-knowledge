@@ -11,18 +11,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/wf-common.sh"
 
-require_git_repo
-
-# Detect docroot (docroot/ or web/)
-DOCROOT="docroot"
-[[ -d "web/modules" ]] && DOCROOT="web"
-
 show_help() {
   cat <<'EOF'
 security-audit — Run a comprehensive security and code quality audit.
 
 Runs PHPCS, PHPStan, Semgrep (using semgrep-ssrf-rules.yml), and Composer
 audit, then writes a timestamped report in the current directory.
+Auto-detects ddev, lando, or local execution for PHPCS, PHPStan, and Composer.
 
 Usage:
   security-audit [path/to/modules]
@@ -32,6 +27,9 @@ Arguments:
 
 Options:
   -h, --help         Show this help message and exit
+
+Environment:
+  WF_PLATFORM        Override platform detection: ddev | lando | local (auto-detected)
 EOF
 }
 
@@ -46,6 +44,12 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+require_git_repo
+
+# Detect docroot (docroot/ or web/)
+DOCROOT="docroot"
+[[ -d "web/modules" ]] && DOCROOT="web"
 
 CUSTOM_PATH="${1:-$DOCROOT/modules/custom}"
 [[ ! -d "$CUSTOM_PATH" ]] && wf_die "Custom path not found: ${CUSTOM_PATH}"
@@ -71,28 +75,41 @@ log_section() {
   echo "" >> "$REPORT_FILE"
 }
 
+PLATFORM="$(detect_platform)"
+if [[ "$PLATFORM" == "ddev" ]] && { ! command -v ddev &>/dev/null || ! ddev describe &>/dev/null; }; then
+  wf_warn "DDEV is not running — falling back to local tools."
+  PLATFORM="local"
+elif [[ "$PLATFORM" == "lando" ]] && { ! command -v lando &>/dev/null || ! lando list 2>/dev/null | grep -q -E "Running|running: true"; }; then
+  wf_warn "Lando is not running — falling back to local tools."
+  PLATFORM="local"
+fi
+
 # 1. PHPCS
 log_section "1. PHPCS (PHP Code Sniffer) Analysis"
-if command -v lando &> /dev/null && lando list 2>/dev/null | grep -q "Running"; then
+if [[ "$PLATFORM" == "ddev" ]]; then
+  ddev exec phpcs --standard=Drupal --extensions=php,module,inc,theme "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
+elif [[ "$PLATFORM" == "lando" ]]; then
   # Using '|| true' so pipefail doesn't crash the script on warnings/errors
   lando phpcs --standard=Drupal --extensions=php,module,inc,theme "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
 elif command -v phpcs &> /dev/null; then
   phpcs --standard=Drupal --extensions=php,module,inc,theme "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
 else
-  echo "[Warning] PHPCS not installed or not in PATH (and lando not running)" | tee -a "$REPORT_FILE"
+  echo "[Warning] PHPCS not installed or not in PATH (and no running ddev/lando container)" | tee -a "$REPORT_FILE"
 fi
 echo "" >> "$REPORT_FILE"
 
 # 2. PHPStan
 log_section "2. PHPStan Static Analysis"
-if command -v lando &> /dev/null && lando list 2>/dev/null | grep -q "Running"; then
+if [[ "$PLATFORM" == "ddev" ]]; then
+  ddev exec php ./vendor/bin/phpstan analyse --configuration=phpstan.neon --level=1 "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
+elif [[ "$PLATFORM" == "lando" ]]; then
   lando php ./vendor/bin/phpstan analyse --configuration=phpstan.neon --level=1 "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
 elif [[ -x "./vendor/bin/phpstan" ]]; then
   ./vendor/bin/phpstan analyse --configuration=phpstan.neon --level=1 "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
 elif command -v phpstan &> /dev/null; then
   phpstan analyse --level=1 "$CUSTOM_PATH" 2>&1 | tee -a "$REPORT_FILE" || true
 else
-  echo "[Warning] PHPStan not installed (and lando not running)" | tee -a "$REPORT_FILE"
+  echo "[Warning] PHPStan not installed (and no running ddev/lando container)" | tee -a "$REPORT_FILE"
 fi
 echo "" >> "$REPORT_FILE"
 
@@ -119,10 +136,14 @@ echo "" >> "$REPORT_FILE"
 
 # 4. Composer Audit
 log_section "4. Composer Security Audit"
-if command -v lando &> /dev/null && lando list 2>/dev/null | grep -q "Running"; then
+if [[ "$PLATFORM" == "ddev" ]]; then
+  ddev composer audit 2>&1 | tee -a "$REPORT_FILE" || true
+elif [[ "$PLATFORM" == "lando" ]]; then
   lando composer audit 2>&1 | tee -a "$REPORT_FILE" || true
-else
+elif command -v composer &> /dev/null; then
   composer audit 2>&1 | tee -a "$REPORT_FILE" || true
+else
+  echo "[Warning] Composer not installed (and no running ddev/lando container)" | tee -a "$REPORT_FILE"
 fi
 echo "" >> "$REPORT_FILE"
 

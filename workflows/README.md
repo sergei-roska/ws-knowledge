@@ -56,17 +56,37 @@ source ~/.zshrc   # For Zsh
 
 ## Google API key for AI workflows
 
-The Google-backed workflows (`smart_translate.sh`, `smart_refine.sh`, `smart_promptify.sh`, and `smart_regex.sh`) read the `GOOGLE_API_KEY_FREE` environment variable via `google-key.sh`.
+The Google-backed workflows (`smart_translate.sh`, `smart_refine.sh`, `smart_promptify.sh`, and `smart_regex.sh`) read the free-tier key from the GNOME Login keyring through `secret-tool` (via `google-key.sh`).
 
-Using a dedicated `GOOGLE_API_KEY_FREE` variable keeps these scripts on a free-tier project key and avoids spending paid Tier 1 `GOOGLE_API_KEY` tokens.
+Using a dedicated `google-api-key-free` credential keeps these scripts on a free-tier project key (separate from paid Tier 1 keys) and works from both terminals and desktop keyboard shortcuts (unlike `~/.bashrc`).
 
-Add it to your `~/.bashrc`:
+Install the command-line bridge if it is missing:
 
 ```bash
-export GOOGLE_API_KEY_FREE="your-free-tier-api-key"
+sudo apt install libsecret-tools
 ```
 
-> **Note for desktop keyboard shortcuts:** GUI shortcut launchers do not always source `~/.bashrc`. If you trigger these scripts from a desktop shortcut rather than a terminal, also export `GOOGLE_API_KEY_FREE` in `~/.profile` or `~/.config/environment.d/`.
+Store (or overwrite) the free-tier key in the Login keyring using the `credential` attribute (no `application` lock, so the entry can be shared across multiple projects):
+
+```bash
+secret-tool store --label='Google API key (Free)' credential google-api-key-free
+```
+
+When prompted, paste your free-tier key. `secret-tool` stores it in the keyring so the key itself is not written to disk in plaintext or shell history.
+
+Two keys live side by side in the Login keyring and may be shared across multiple projects:
+- `credential google-api-key` — paid Tier 1 key (not used by these workflows)
+- `credential google-api-key-free` — free-tier key (used by `smart_*.sh`)
+
+Useful commands to manage the free-tier entry:
+
+```bash
+# Check that the free-tier key exists (without printing its value)
+secret-tool lookup credential google-api-key-free >/dev/null && echo "OK" || echo "MISSING"
+
+# Delete the free-tier entry
+secret-tool clear credential google-api-key-free
+```
 
 ---
 
@@ -76,23 +96,25 @@ Every script in `workflows/` is listed below in the format **`command`**: what i
 
 ### Git Workflows
 
-- **`wf-start <TICKET-ID> [category]`** (`feature-start.sh`): Creates a new branch from a fresh mainline (`main`/`master`). Arguments: `<TICKET-ID>` (required, e.g. `ID-123`), `[category]` (optional: `feature` [default], `bugfix`, `hotfix`, `test`), `-h|--help`.
-- **`wf-sync`** (`sync-main.sh`): Merges the latest mainline (`main`/`master`) into the current feature branch, automatically stashing and restoring uncommitted changes if present. Arguments: `-h|--help`.
-- **`wf-push [--force]`** (`feature-push.sh`): Pushes the current branch to `origin`, setting upstream tracking automatically if needed (refuses to push directly to `main`/`master`). Arguments: `--force` / `-f` (force push with lease), `-h|--help`.
+- **`wf-start <TICKET-ID> <BASE-BRANCH> [category]`** (`feature-start.sh`): Creates a new branch from an explicit base branch (auto-stashing uncommitted changes). Arguments: `<TICKET-ID>` (required, e.g. `ID-123`), `<BASE-BRANCH>` (required, e.g. `main`, `develop`, `maintanance_update`), `[category]` (optional: `feature` [default], `bugfix`, `hotfix`, `test`), `-h|--help`. Env: `WF_DRY_RUN=1`.
+- **`wf-sync <SOURCE-BRANCH>`** (`sync-main.sh`): Merges the latest changes from an explicit source branch into the current feature branch, automatically stashing and restoring uncommitted changes if present. Arguments: `<SOURCE-BRANCH>` (required), `-h|--help`. Env: `WF_DRY_RUN=1`.
+- **`wf-push [--force]`** (`feature-push.sh`): Pushes the current branch to `origin`, setting upstream tracking automatically if needed (refuses to push directly to `main`, `master`, or `develop`). Arguments: `--force` / `-f` (force push with lease), `-h|--help`. Env: `WF_DRY_RUN=1`.
 
 ### Drupal Workflows
 
-- **`wf-deploy [flags]`** (`drupal-deploy.sh`): Runs the Drupal post-deploy cycle (`composer install` → `drush updb` → `drush cim` → `drush cr`). Arguments: `--cr` (cache rebuild only), `--no-composer` (skip `composer install`), `--no-updb` (skip database updates), `--no-cim` (skip config import), `-h|--help`.
-- **`wf-cex [--diff]`** (`config-export.sh`): Exports Drupal configuration (`lando drush cex -y`) and stages `config/` for commit (`git add`). Arguments: `--diff` (also show `git diff` of staged config), `-h|--help`.
-- **`wf-build [flags]`** (`theme-build.sh`): Builds frontend theme assets (auto-detecting `gulp` or `npm`) and clears Drupal cache. Arguments: `--gulp` (force gulp), `--npm` (force `npm run build`), `--watch` (start watch mode without cache clear), `-h|--help`.
-- **`wf-core <VERSION> <TICKET-ID>`** (`core-update.sh`): Runs the full Drupal core update workflow (branch check/create → cleanup → `composer require` → `updb` → `cr` → `git add` → `commit`). Arguments: `<VERSION>` (required, e.g. `10.6.3`), `<TICKET-ID>` (required, e.g. `ID-123`), `-h|--help`.
-- **`wf-dbreset [path/to/dump.sql.gz]`** (`db-reset.sh`): Imports a database dump and runs the full Drupal rebuild cycle. Arguments: `[path/to/dump.sql.gz]` (optional, defaults to `database.sql.gz` in project root), `-h|--help`.
+All platform-dependent Drupal scripts auto-detect `ddev` (`.ddev/`), `lando` (`.lando.yml`), or `local`. Override with `WF_PLATFORM=ddev|lando|local`, and preview commands with `WF_DRY_RUN=1` (where supported).
+
+- **`wf-deploy [flags]`** (`drupal-deploy.sh`): Runs the Drupal post-deploy cycle (`composer install` → `drush updb` → `drush cim` → `drush cr`). Arguments: `--cr` (cache rebuild only), `--no-composer` (skip `composer install`), `--no-updb` (skip database updates), `--no-cim` (skip config import), `-h|--help`. Env: `WF_PLATFORM`, `WF_DRY_RUN=1`.
+- **`wf-cex [--diff]`** (`config-export.sh`): Exports Drupal configuration (`drush cex -y`) and stages `config/` for commit (`git add`). Arguments: `--diff` (also show `git diff --cached --stat` of staged config), `-h|--help`. Env: `WF_PLATFORM`, `WF_DRY_RUN=1`.
+- **`wf-build [flags]`** (`theme-build.sh`): Builds frontend theme assets (auto-detecting `gulp` or `npm`) and clears Drupal cache. Arguments: `--gulp` (force gulp), `--npm` (force `npm run build`), `--watch` (start watch mode without cache clear), `-h|--help`. Env: `WF_PLATFORM`, `WF_DRY_RUN=1`.
+- **`wf-core <VERSION> <TICKET-ID>`** (`core-update.sh`): Runs the full Drupal core update workflow (branch check/create → cleanup → `composer require` → `updb` → `cr` → `git add` → `commit`). Arguments: `<VERSION>` (required, e.g. `10.6.3`), `<TICKET-ID>` (required, e.g. `ID-123`), `-h|--help`. Env: `WF_PLATFORM`, `WF_DRY_RUN=1`.
+- **`wf-dbreset [path/to/dump.sql.gz]`** (`db-reset.sh`): Imports a database dump and runs the full Drupal rebuild cycle. Arguments: `[path/to/dump.sql.gz]` (optional, defaults to `database.sql.gz` in project root), `-h|--help`. Env: `WF_PLATFORM`, `WF_DRY_RUN=1`.
 - **`wf-phpcs [flags] [path]`** (`phpcs-check.sh`): Runs PHP CodeSniffer (`Drupal`, `DrupalPractice`) on custom modules and/or themes. Arguments: `--modules` (scan custom modules only), `--themes` (scan custom themes only), `--fix` (auto-fix with `phpcbf` first, then report), `[path]` (optional specific file or directory), `-h|--help`.
-- **`wf-audit [path/to/modules]`** (`security-audit.sh`): Runs a comprehensive security and code quality audit (PHPCS, PHPStan, Semgrep with `semgrep-ssrf-rules.yml`, Composer audit) and writes a timestamped report in the current directory. Arguments: `[path/to/modules]` (optional, auto-detects `docroot/modules/custom` or `web/modules/custom`), `-h|--help`.
+- **`wf-audit [path/to/modules]`** (`security-audit.sh`): Runs a comprehensive security and code quality audit (PHPCS, PHPStan, Semgrep with `semgrep-ssrf-rules.yml`, Composer audit) and writes a timestamped report in the current directory. Uses `ddev`/`lando`/`local` for PHPCS, PHPStan, and Composer audit. Arguments: `[path/to/modules]` (optional, auto-detects `docroot/modules/custom` or `web/modules/custom`), `-h|--help`. Env: `WF_PLATFORM`.
 
 ### Clipboard (AI Utilities)
 
-All four scripts read input from the system clipboard (`wl-paste` on Wayland or `xclip` on X11), call Google Gemini/Gemma models using `GOOGLE_API_KEY_FREE` (with automatic fallback to local Ollama if offline or cloud fails), and write the result back to the clipboard.
+All four scripts read input from the system clipboard (`wl-paste` on Wayland or `xclip` on X11), call Google Gemini/Gemma models using the free-tier key from GNOME Keyring (`google-api-key-free`, with automatic fallback to local Ollama if offline or cloud fails), and write the result back to the clipboard.
 
 - **`$WF_DIR/smart_translate.sh [lang]`**: Translates clipboard text (Russian ↔ English/Romanian). Arguments: `[lang]` (optional target language when translating from Russian: `en` or `ro`; remembered in `/tmp/last_lang`). Env: `PROVIDER` (`google` [default] or `ollama`), `MODEL` (override for `ollama`).
 - **`$WF_DIR/smart_refine.sh`**: Polishes and improves grammar, flow, and tone of clipboard text while preserving its original language and ASCII punctuation. Arguments: none. Env: `PROVIDER` (`google` [default] or `ollama`), `MODEL` (override for `ollama`).
@@ -101,8 +123,8 @@ All four scripts read input from the system clipboard (`wl-paste` on Wayland or 
 
 ### Shared Libraries & Prompts
 
-- **`source "$WF_DIR/wf-common.sh"`**: Shared Bash helper library (colored logging, `wf_die`, git/Lando guards, `WF_DRY_RUN=1` support). Not executed directly.
-- **`source "$WF_DIR/google-key.sh"`**: Shared helper that loads `GOOGLE_API_KEY_FREE` into `API_KEY` via `load_google_api_key`. Not executed directly.
+- **`source "$WF_DIR/wf-common.sh"`**: Shared Bash helper library (colored logging, `wf_die`, git/platform guards, `detect_platform`, `wf_exec`, `wf_drush`, `wf_composer`, `wf_db_import`, `WF_DRY_RUN=1` support). Not executed directly.
+- **`source "$WF_DIR/google-key.sh"`**: Shared helper that loads the free-tier Google API key from GNOME Keyring (`credential=google-api-key-free`) into `API_KEY` via `load_google_api_key`. Not executed directly.
 - **`refactor.md` / `review.md`**: Markdown prompt templates for code refactoring and code review.
 
 ---
