@@ -17,7 +17,7 @@ show_help() {
 feature-push — Push the current feature branch to origin.
 
 Automatically sets upstream tracking (-u origin <branch>) on first push.
-Refuses to push directly to main/master.
+Refuses to push directly to main, master, or develop.
 
 Usage:
   feature-push [--force]

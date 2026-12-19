@@ -28,6 +28,7 @@ Options:
   -h, --help             Show this help message and exit
 
 Environment:
+  WF_PLATFORM            Override platform detection: ddev | lando | local (auto-detected)
   WF_DRY_RUN=1           Preview commands without executing them
 EOF
 }

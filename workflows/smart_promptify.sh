@@ -1,7 +1,11 @@
 #!/bin/bash
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/google-key.sh"
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd)"
+if ! source "$SCRIPT_DIR/google-key.sh"; then
+    echo "Failed to load $SCRIPT_DIR/google-key.sh" >&2
+    exit 1
+fi
 
 notify() {
     local title="$1"
@@ -144,9 +148,12 @@ Options:
   -h, --help    Show this help message and exit
 
 Environment:
-  PROVIDER            google (default) or ollama
-  MODEL               Ollama model override (default: gemma4:e4b)
-  GOOGLE_API_KEY_FREE Free-tier Google API key (required for PROVIDER=google)
+  PROVIDER  google (default) or ollama
+  MODEL     Ollama model override (default: gemma4:e4b)
+
+Keyring:
+  PROVIDER=google reads the free-tier key via secret-tool
+  (credential=google-api-key-free).
 EOF
 }
 
@@ -191,7 +198,8 @@ if [ "$PROVIDER" == "google" ] && ! can_reach_google_api; then
 fi
 
 if [ "$PROVIDER" == "google" ]; then
-    load_google_api_key || fatal "GOOGLE_API_KEY_FREE is not set. Export it in ~/.bashrc (see workflows/README.md)."
+    require_cmd secret-tool
+    load_google_api_key || fatal "Free-tier Google API key not found in the login keyring (credential=google-api-key-free). See workflows/README.md."
 fi
 
 if [ -n "$WAYLAND_DISPLAY" ] || [ "$XDG_SESSION_TYPE" == "wayland" ]; then
